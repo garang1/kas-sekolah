@@ -24,6 +24,7 @@ interface TransactionDao {
         SELECT * FROM transactions 
         WHERE (:fundSource = '' OR :fundSource = 'Semua' OR :fundSource = 'Semua Kas' OR fundSource = :fundSource)
         AND (:searchQuery = '' OR title LIKE '%' || :searchQuery || '%' OR notes LIKE '%' || :searchQuery || '%' OR fundSource LIKE '%' || :searchQuery || '%')
+        AND (:hasExcluded = 0 OR fundSource NOT IN (:excludedFunds))
         ORDER BY date DESC, id DESC 
         LIMIT :limit OFFSET :offset
     """)
@@ -31,7 +32,9 @@ interface TransactionDao {
         fundSource: String,
         searchQuery: String,
         limit: Int,
-        offset: Int
+        offset: Int,
+        hasExcluded: Int = 0,
+        excludedFunds: List<String> = listOf("")
     ): Flow<List<TransactionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -51,6 +54,9 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAllTransactions()
+
+    @Query("DELETE FROM transactions WHERE fundSource NOT IN (:excludedFunds)")
+    suspend fun deleteNonSecretTransactions(excludedFunds: List<String>)
 
     @Query("UPDATE transactions SET approvalStatus = :status WHERE id = :id")
     suspend fun updateApprovalStatus(id: Int, status: String)

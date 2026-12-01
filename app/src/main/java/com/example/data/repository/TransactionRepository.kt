@@ -39,6 +39,14 @@ class TransactionRepository(private val transactionDao: TransactionDao) {
         transactionDao.deleteAllTransactions()
     }
 
+    suspend fun deleteNonSecretTransactions(excludedFunds: List<String>) {
+        if (excludedFunds.isEmpty()) {
+            transactionDao.deleteAllTransactions()
+        } else {
+            transactionDao.deleteNonSecretTransactions(excludedFunds)
+        }
+    }
+
     fun getTotalIncomeByFundSource(fundSource: String): Flow<Double?> {
         return transactionDao.getTotalIncomeByFundSource(fundSource)
     }
@@ -51,8 +59,17 @@ class TransactionRepository(private val transactionDao: TransactionDao) {
         fundSource: String,
         searchQuery: String,
         limit: Int,
-        offset: Int
+        offset: Int,
+        hasExcluded: Int = 0,
+        excludedFunds: List<String> = listOf("")
     ): Flow<List<TransactionEntity>> {
-        return transactionDao.getTransactionsPaged(fundSource, searchQuery, limit, offset)
+        return transactionDao.getTransactionsPaged(
+            fundSource = fundSource,
+            searchQuery = searchQuery,
+            limit = limit,
+            offset = offset,
+            hasExcluded = hasExcluded,
+            excludedFunds = excludedFunds
+        )
     }
 }

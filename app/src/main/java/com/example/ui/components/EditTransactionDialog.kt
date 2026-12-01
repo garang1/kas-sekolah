@@ -67,6 +67,7 @@ import java.util.Locale
 fun EditTransactionDialog(
     transaction: TransactionEntity,
     fundSources: List<String>,
+    secretFundNames: Set<String> = emptySet(),
     onDismiss: () -> Unit,
     onSave: (TransactionEntity) -> Unit
 ) {
@@ -217,7 +218,7 @@ fun EditTransactionDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = fundSource,
+                        value = if (fundSource in secretFundNames) "🔒 $fundSource (Rahasia Kepsek)" else fundSource,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Sumber Dana") },
@@ -233,7 +234,7 @@ fun EditTransactionDialog(
                     ) {
                         fundSources.forEach { src ->
                             DropdownMenuItem(
-                                text = { Text(src) },
+                                text = { Text(if (src in secretFundNames) "🔒 $src (Rahasia Kepsek)" else src) },
                                 onClick = {
                                     fundSource = src
                                     expandedFundDropdown = false

@@ -1495,8 +1495,13 @@ function cleanupDefaultSheet(ss) {
                     val localMapById = localTransactions.associateBy { it.id }
                     val matchedLocalIds = mutableSetOf<Int>()
 
+                    val secretLowerSet = secretFundSources.map { it.trim().lowercase() }.toSet()
+
                     fetchedList.forEach { tx ->
                         val src = tx.fundSource.trim()
+                        if (src.lowercase() in secretLowerSet) {
+                            return@forEach
+                        }
                         if (src.isNotBlank() && !fundSourcesList.contains(src)) {
                             fundSourcesList.add(src)
                         }

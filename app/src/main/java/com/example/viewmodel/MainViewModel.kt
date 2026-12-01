@@ -280,6 +280,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .putString("user_name", name)
             .apply()
 
+        sanitizeSelectedFiltersForRole(role)
+
         viewModelScope.launch {
             _eventFlow.emit(UiEvent.ShowToast("Berhasil Login sebagai ${role.label} (${name})"))
         }
@@ -296,8 +298,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 role = role
             )
             val prefs = getApplication<Application>().getSharedPreferences("bku_settings", Application.MODE_PRIVATE)
-            prefs.edit().putString("active_role", role.name).apply()
+            prefs.edit()
+                .putString("active_role", role.name)
+                .putString("user_name", name)
+                .apply()
         }
+        sanitizeSelectedFiltersForRole(currentRole.value)
         isAppUnlocked.value = true
     }
 
@@ -315,12 +321,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             currentRole.value = UserRole.BENDAHARA
             val name = schoolProfile.value.bendaharaName
             userSession.value = userSession.value.copy(role = UserRole.BENDAHARA, userName = name)
-            prefs.edit().putString("active_role", UserRole.BENDAHARA.name).apply()
+            prefs.edit()
+                .putString("active_role", UserRole.BENDAHARA.name)
+                .putString("user_name", name)
+                .apply()
+            sanitizeSelectedFiltersForRole(UserRole.BENDAHARA)
         } else if (lockMode == "KEPALA_SEKOLAH") {
             currentRole.value = UserRole.KEPALA_SEKOLAH
             val name = schoolProfile.value.kepalaSekolahName
             userSession.value = userSession.value.copy(role = UserRole.KEPALA_SEKOLAH, userName = name)
-            prefs.edit().putString("active_role", UserRole.KEPALA_SEKOLAH.name).apply()
+            prefs.edit()
+                .putString("active_role", UserRole.KEPALA_SEKOLAH.name)
+                .putString("user_name", name)
+                .apply()
         }
 
         viewModelScope.launch {
@@ -331,6 +344,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _eventFlow.emit(UiEvent.ShowToast("Pengaturan Perangkat: $label"))
         }
+    }
+
+    private fun sanitizeSelectedFiltersForRole(role: UserRole) {
+        if (role != UserRole.KEPALA_SEKOLAH) {
+            val secretNames = customFundSources.value.filter { it.isSecret }.map { it.name }.toSet()
+            if (selectedFundFilter.value in secretNames) {
+                selectedFundFilter.value = "Semua"
+            }
+            if (reportSelectedFundSource.value in secretNames) {
+                val firstPublic = customFundSources.value.firstOrNull { !it.isSecret }?.name ?: "BOS Reguler"
+                reportSelectedFundSource.value = firstPublic
+            }
+        }
+    }
+
+    private fun isSecretFundSource(fundSource: String): Boolean {
+        return customFundSources.value.any { it.isSecret && it.name.equals(fundSource.trim(), ignoreCase = true) }
     }
 
     fun updatePin(role: UserRole, newPin: String) {
@@ -422,12 +452,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
-    val pendingApprovalTransactions: StateFlow<List<TransactionEntity>> = repository.getPendingApprovalTransactions()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
+    val pendingApprovalTransactions: StateFlow<List<TransactionEntity>> = kotlinx.coroutines.flow.combine(
+        repository.getPendingApprovalTransactions(),
+        customFundSources,
+        currentRole
+    ) { pendingList, sources, role ->
+        if (role == UserRole.KEPALA_SEKOLAH) {
+            pendingList
+        } else {
+            val secretFundNames = sources.filter { it.isSecret }.map { it.name }.toSet()
+            pendingList.filter { it.fundSource !in secretFundNames }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    // Secret fund names visible only to Kepala Sekolah
+    val secretFundNames: StateFlow<Set<String>> = kotlinx.coroutines.flow.combine(customFundSources, currentRole) { sources, role ->
+        if (role == UserRole.KEPALA_SEKOLAH) {
+            sources.filter { it.isSecret }.map { it.name }.toSet()
+        } else {
+            emptySet()
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptySet()
+    )
 
     // Filtered fund sources according to current role (Bendahara cannot see secret funds)
     val visibleFundSources: StateFlow<List<String>> = kotlinx.coroutines.flow.combine(customFundSources, currentRole) { sources, role ->
@@ -456,32 +509,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = emptyList()
     )
 
-    // Paged Transactions Flow (Accumulates pages or loads with limit = (currentPage + 1) * pageSize)
+    // Paged Transactions Flow (Excludes secret funds at SQL level for non-Kepsek so pagination limit stays accurate)
     @OptIn(ExperimentalCoroutinesApi::class)
     val pagedTransactions: StateFlow<List<TransactionEntity>> = kotlinx.coroutines.flow.combine(
         selectedFundFilter,
         searchQuery,
         currentPage,
-        pageSize
-    ) { fund, query, page, size ->
-        val totalLimit = (page + 1) * size
-        val effectiveFund = if (fund.isBlank() || fund.equals("Semua", ignoreCase = true) || fund.equals("Semua Kas", ignoreCase = true)) "" else fund
-        Triple(effectiveFund, query.trim(), totalLimit)
-    }.flatMapLatest { (fund, query, limit) ->
-        repository.getTransactionsPaged(
-            fundSource = fund,
-            searchQuery = query,
-            limit = limit,
-            offset = 0
-        )
-    }.combine(
+        pageSize,
         kotlinx.coroutines.flow.combine(currentRole, customFundSources) { role, sources ->
             if (role == UserRole.KEPALA_SEKOLAH) emptySet()
             else sources.filter { it.isSecret }.map { it.name }.toSet()
         }
-    ) { list, secretFunds ->
-        if (secretFunds.isEmpty()) list
-        else list.filter { it.fundSource !in secretFunds }
+    ) { fund, query, page, size, secretFunds ->
+        val totalLimit = (page + 1) * size
+        val effectiveFund = if (fund.isBlank() || fund.equals("Semua", ignoreCase = true) || fund.equals("Semua Kas", ignoreCase = true)) "" else fund
+        PagingQueryParam(
+            fund = effectiveFund,
+            query = query.trim(),
+            limit = totalLimit,
+            offset = 0,
+            secretFunds = secretFunds
+        )
+    }.flatMapLatest { param ->
+        val excludedList = param.secretFunds.toList()
+        repository.getTransactionsPaged(
+            fundSource = param.fund,
+            searchQuery = param.query,
+            limit = param.limit,
+            offset = param.offset,
+            hasExcluded = if (excludedList.isNotEmpty()) 1 else 0,
+            excludedFunds = if (excludedList.isNotEmpty()) excludedList else listOf("")
+        )
     }.flowOn(Dispatchers.Default)
     .stateIn(
         scope = viewModelScope,
@@ -608,12 +666,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     fun updateFundSources(newSources: List<FundSourceModel>) {
-        val cleanSources = newSources.filter { it.name.isNotBlank() }
-        if (cleanSources.isEmpty()) return
-        customFundSources.value = cleanSources
-        saveFundSourcesToPrefs(cleanSources)
+        val rawClean = newSources.filter { it.name.isNotBlank() }
+        if (rawClean.isEmpty()) return
 
-        val nonSecretNames = cleanSources.filter { !it.isSecret }.map { it.name }
+        val finalSources = if (currentRole.value == UserRole.KEPALA_SEKOLAH) {
+            rawClean
+        } else {
+            // Bendahara tidak boleh melihat, menghapus, atau mengubah status Pos Rahasia Kepala Sekolah
+            val existingSecrets = customFundSources.value.filter { it.isSecret }
+            val existingSecretNames = existingSecrets.map { it.name.lowercase() }.toSet()
+            val sanitizedPublic = rawClean
+                .filter { it.name.trim().lowercase() !in existingSecretNames }
+                .map { it.copy(isSecret = false) }
+            sanitizedPublic + existingSecrets
+        }
+
+        customFundSources.value = finalSources
+        saveFundSourcesToPrefs(finalSources)
+        sanitizeSelectedFiltersForRole(currentRole.value)
+
+        val nonSecretNames = finalSources.filter { !it.isSecret }.map { it.name }
         val url = googleSheetsUrl.value
         viewModelScope.launch {
             _eventFlow.emit(UiEvent.ShowToast("Daftar Pos Sumber Dana berhasil disimpan"))
@@ -629,32 +701,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val fetchedSet = fetchedSources.map { it.trim() }.filter { it.isNotBlank() }.toSet()
         val current = customFundSources.value
 
-        // Simpan sumber dana rahasia milik Kepala Sekolah agar tidak terhapus
+        // Simpan sumber dana rahasia milik Kepala Sekolah agar tidak terhapus atau tertimpa statusnya
         val secretFunds = current.filter { it.isSecret }
+        val secretNamesLower = secretFunds.map { it.name.trim().lowercase() }.toSet()
 
         // Pos dana non-rahasia: hanya pertahankan yang masih aktif di Google Sheets
         val updatedList = mutableListOf<FundSourceModel>()
-        val addedNames = mutableSetOf<String>()
+        val addedNamesLower = mutableSetOf<String>()
 
         current.filter { !it.isSecret }.forEach { model ->
             if (fetchedSet.contains(model.name)) {
                 updatedList.add(model)
-                addedNames.add(model.name)
+                addedNamesLower.add(model.name.trim().lowercase())
             }
         }
 
-        // Tambahkan jika ada pos dana baru dari Google Sheets
+        // Tambahkan jika ada pos dana baru dari Google Sheets (abaikan jika namanya sama dengan pos rahasia Kepsek)
         fetchedSources.forEach { src ->
             val clean = src.trim()
-            if (clean.isNotBlank() && !addedNames.contains(clean)) {
+            val cleanLower = clean.lowercase()
+            if (clean.isNotBlank() && !addedNamesLower.contains(cleanLower) && !secretNamesLower.contains(cleanLower)) {
                 updatedList.add(FundSourceModel(name = clean, isSecret = false))
-                addedNames.add(clean)
+                addedNamesLower.add(cleanLower)
             }
         }
 
-        // Pastikan pos rahasia tetap utuh
+        // Pastikan pos rahasia tetap utuh dan bertanda isSecret = true
         secretFunds.forEach { sf ->
-            if (!updatedList.any { it.name == sf.name }) {
+            if (!updatedList.any { it.name.equals(sf.name, ignoreCase = true) }) {
                 updatedList.add(sf)
             }
         }
@@ -709,6 +783,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun switchRole(role: UserRole) {
         currentRole.value = role
+        val profile = schoolProfile.value
+        val name = if (role == UserRole.BENDAHARA) profile.bendaharaName else profile.kepalaSekolahName
+        userSession.value = userSession.value.copy(
+            userName = name,
+            role = role
+        )
+        val prefs = getApplication<Application>().getSharedPreferences("bku_settings", Application.MODE_PRIVATE)
+        prefs.edit()
+            .putString("active_role", role.name)
+            .putString("user_name", name)
+            .apply()
+        sanitizeSelectedFiltersForRole(role)
         viewModelScope.launch {
             _eventFlow.emit(UiEvent.ShowToast("Berpindah peran sebagai ${role.label}"))
         }
@@ -728,6 +814,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         date: Long = System.currentTimeMillis()
     ) {
         viewModelScope.launch {
+            if (currentRole.value != UserRole.KEPALA_SEKOLAH && isSecretFundSource(fundSource)) {
+                _eventFlow.emit(UiEvent.ShowToast("🔒 Akses Ditolak: Pos Sumber Dana Rahasia hanya dapat diakses oleh Kepala Sekolah!"))
+                return@launch
+            }
             if (amount <= 0) {
                 _eventFlow.emit(UiEvent.ShowToast("Nominal transaksi harus lebih besar dari 0"))
                 return@launch
@@ -845,6 +935,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
+            if (currentRole.value != UserRole.KEPALA_SEKOLAH && isSecretFundSource(transaction.fundSource)) {
+                _eventFlow.emit(UiEvent.ShowToast("🔒 Akses Ditolak: Pos Sumber Dana Rahasia hanya dapat dikelola oleh Kepala Sekolah!"))
+                return@launch
+            }
             val rawUnit = transaction.unitName.trim()
             val isRupiahOrNumeric = rawUnit.startsWith("Rp", ignoreCase = true) || rawUnit.matches(Regex("^[0-9.,\\s]+$"))
             val effectiveUnit = if (isRupiahOrNumeric || rawUnit.isBlank()) {
@@ -891,6 +985,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteTransaction(transaction: TransactionEntity) {
         viewModelScope.launch {
+            if (currentRole.value != UserRole.KEPALA_SEKOLAH && isSecretFundSource(transaction.fundSource)) {
+                _eventFlow.emit(UiEvent.ShowToast("🔒 Akses Ditolak: Pos Sumber Dana Rahasia hanya dapat dihapus oleh Kepala Sekolah!"))
+                return@launch
+            }
             repository.deleteTransaction(transaction)
             _eventFlow.emit(UiEvent.ShowToast("Transaksi berhasil dihapus"))
             triggerAutoSyncIfConfigured()
@@ -899,8 +997,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteAllData() {
         viewModelScope.launch {
-            repository.deleteAllTransactions()
-            _eventFlow.emit(UiEvent.ShowToast("Semua data transaksi & saldo berhasil dibersihkan (Rp 0)!"))
+            if (currentRole.value == UserRole.KEPALA_SEKOLAH) {
+                repository.deleteAllTransactions()
+                _eventFlow.emit(UiEvent.ShowToast("Semua data transaksi & saldo berhasil dibersihkan (Rp 0)!"))
+            } else {
+                val secretNames = customFundSources.value.filter { it.isSecret }.map { it.name }
+                repository.deleteNonSecretTransactions(secretNames)
+                _eventFlow.emit(UiEvent.ShowToast("Semua data transaksi kas publik berhasil dibersihkan (Rp 0)!"))
+            }
             triggerAutoSyncIfConfigured()
         }
     }
@@ -910,11 +1014,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _eventFlow.emit(UiEvent.ShowToast("Mengekspor database Room ke file JSON..."))
             try {
                 // Ambil semua transaksi langsung dari Room DAO secara sinkron di background IO
-                val allTxs = withContext(Dispatchers.IO) {
+                val rawTxs = withContext(Dispatchers.IO) {
                     repository.getAllTransactionsSync()
                 }
+                val isKepsek = currentRole.value == UserRole.KEPALA_SEKOLAH
+                val secretNames = customFundSources.value.filter { it.isSecret }.map { it.name }.toSet()
+                val allTxs = if (isKepsek) rawTxs else rawTxs.filter { it.fundSource !in secretNames }
+                val sources = if (isKepsek) customFundSources.value else customFundSources.value.filter { !it.isSecret }
                 val profile = schoolProfile.value
-                val sources = customFundSources.value
 
                 val totalInc = allTxs.filter { it.type == "PEMASUKAN" }.sumOf { it.amount }
                 val totalExp = allTxs.filter { it.type == "PENGELUARAN" }.sumOf { it.amount }
@@ -956,11 +1063,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _eventFlow.emit(UiEvent.ShowToast("Memulai pencadangan data..."))
             try {
-                val allTxs = withContext(Dispatchers.IO) {
+                val rawTxs = withContext(Dispatchers.IO) {
                     repository.getAllTransactionsSync()
                 }
+                val isKepsek = currentRole.value == UserRole.KEPALA_SEKOLAH
+                val secretNames = customFundSources.value.filter { it.isSecret }.map { it.name }.toSet()
+                val allTxs = if (isKepsek) rawTxs else rawTxs.filter { it.fundSource !in secretNames }
+                val sources = if (isKepsek) customFundSources.value else customFundSources.value.filter { !it.isSecret }
                 val profile = schoolProfile.value
-                val sources = customFundSources.value
 
                 val totalInc = allTxs.filter { it.type == "PEMASUKAN" }.sumOf { it.amount }
                 val totalExp = allTxs.filter { it.type == "PENGELUARAN" }.sumOf { it.amount }

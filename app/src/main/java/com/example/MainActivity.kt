@@ -119,6 +119,7 @@ fun BukuKasPintarApp(viewModel: MainViewModel) {
     val spreadsheetDocUrl by viewModel.spreadsheetDocUrl.collectAsStateWithLifecycle()
     val customFundSources by viewModel.customFundSources.collectAsStateWithLifecycle()
     val visibleFundSources by viewModel.visibleFundSources.collectAsStateWithLifecycle()
+    val secretFundNames by viewModel.secretFundNames.collectAsStateWithLifecycle()
     val deviceRoleLock by viewModel.deviceRoleLock.collectAsStateWithLifecycle()
     val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
     val bkuReportState by viewModel.bkuReportState.collectAsStateWithLifecycle()
@@ -247,6 +248,7 @@ fun BukuKasPintarApp(viewModel: MainViewModel) {
                     userSession = userSession,
                     fundBalances = fundBalances,
                     fundSources = visibleFundSources,
+                    secretFundNames = secretFundNames,
                     transactions = pagedTransactions,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { query -> viewModel.setSearchQuery(query) },
@@ -275,6 +277,7 @@ fun BukuKasPintarApp(viewModel: MainViewModel) {
                     userSession = userSession,
                     currentRole = currentRole,
                     fundSources = visibleFundSources,
+                    secretFundNames = secretFundNames,
                     onBack = {
                         pendingVoiceResult = null
                         activeTab = 0
@@ -300,6 +303,7 @@ fun BukuKasPintarApp(viewModel: MainViewModel) {
                     transactions = transactions,
                     schoolProfile = schoolProfile,
                     fundSources = visibleFundSources,
+                    secretFundNames = secretFundNames,
                     currentRole = currentRole,
                     bkuReportState = bkuReportState,
                     onSelectFundSource = { fund -> viewModel.setReportFundSource(fund) },
@@ -365,6 +369,7 @@ fun BukuKasPintarApp(viewModel: MainViewModel) {
         if (showVoiceInputDialog) {
             VoiceTransactionDialog(
                 availableFundSources = visibleFundSources,
+                secretFundNames = secretFundNames,
                 onDismiss = { showVoiceInputDialog = false },
                 onApplyToForm = { result ->
                     showVoiceInputDialog = false

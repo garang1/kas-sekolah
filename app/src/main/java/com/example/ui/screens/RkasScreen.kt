@@ -114,6 +114,7 @@ import java.util.Locale
 @Composable
 fun RkasScreen(
     fundSources: List<String> = FundSourceDefaults.SOURCES,
+    secretFundNames: Set<String> = emptySet(),
     schoolProfile: SchoolProfile = SchoolProfile(),
     onSyncRkasToSheets: (List<RkasItem>) -> Unit = {},
     onFetchRkasFromSheets: ((List<RkasItem>) -> Unit) -> Unit = {},
@@ -340,10 +341,10 @@ fun RkasScreen(
                             }
 
                             Text(
-                                text = selectedBukuKasFilter,
+                                text = if (selectedBukuKasFilter in secretFundNames) "🔒 $selectedBukuKasFilter" else selectedBukuKasFilter,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (selectedBukuKasFilter in secretFundNames) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
@@ -356,14 +357,15 @@ fun RkasScreen(
                         ) {
                             items(allBukuKasOptions) { option ->
                                 val isSelected = selectedBukuKasFilter == option
+                                val isSecretOption = option in secretFundNames
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { selectedBukuKasFilter = option },
                                     label = {
                                         Text(
-                                            text = option,
+                                            text = if (isSecretOption) "🔒 $option" else option,
                                             fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            fontWeight = if (isSelected || isSecretOption) FontWeight.Bold else FontWeight.Medium
                                         )
                                     },
                                     leadingIcon = if (isSelected) {
@@ -376,11 +378,11 @@ fun RkasScreen(
                                         }
                                     } else null,
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                        selectedContainerColor = if (isSecretOption) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = Color.White,
                                         selectedLeadingIconColor = Color.White,
-                                        containerColor = Color(0xFFF1F5F9),
-                                        labelColor = Color(0xFF334155)
+                                        containerColor = if (isSecretOption) Color(0xFFFEE2E2) else Color(0xFFF1F5F9),
+                                        labelColor = if (isSecretOption) Color(0xFF991B1B) else Color(0xFF334155)
                                     ),
                                     shape = RoundedCornerShape(12.dp)
                                 )
@@ -415,10 +417,10 @@ fun RkasScreen(
                             color = Color(0xFF0F172A)
                         )
                         Text(
-                            text = selectedBukuKasFilter.uppercase(),
+                            text = if (selectedBukuKasFilter in secretFundNames) "🔒 ${selectedBukuKasFilter.uppercase()} (RAHASIA KEPSEK)" else selectedBukuKasFilter.uppercase(),
                             style = MaterialTheme.typography.titleSmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = if (selectedBukuKasFilter in secretFundNames) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
                             )
                         )
 
@@ -553,7 +555,12 @@ fun RkasScreen(
                             }
 
                             Button(
-                                onClick = { exportRkasToCsv(context, rkasHeader, rkasItems) },
+                                onClick = {
+                                    val exportableRkasItems = rkasItems.filter { item ->
+                                        item.fundSource in allBukuKasOptions || (item.fundSource.isBlank() && "BOS Reguler" in allBukuKasOptions)
+                                    }
+                                    exportRkasToCsv(context, rkasHeader, exportableRkasItems)
+                                },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
@@ -758,7 +765,12 @@ fun RkasScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(inputBukuKas, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    text = if (inputBukuKas in secretFundNames) "🔒 $inputBukuKas" else inputBukuKas,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (inputBukuKas in secretFundNames) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
+                                )
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
                         }
@@ -768,7 +780,12 @@ fun RkasScreen(
                         ) {
                             fundSources.forEach { source ->
                                 DropdownMenuItem(
-                                    text = { Text(source, fontSize = 12.sp) },
+                                    text = {
+                                        Text(
+                                            text = if (source in secretFundNames) "🔒 $source (Rahasia Kepsek)" else source,
+                                            fontSize = 12.sp
+                                        )
+                                    },
                                     onClick = {
                                         inputBukuKas = source
                                         expandedBukuKasDropdown = false
@@ -1006,7 +1023,12 @@ fun RkasScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(selectedKasToEdit, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    text = if (selectedKasToEdit in secretFundNames) "🔒 $selectedKasToEdit" else selectedKasToEdit,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selectedKasToEdit in secretFundNames) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
+                                )
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
                         }
@@ -1016,7 +1038,12 @@ fun RkasScreen(
                         ) {
                             fundSources.forEach { option ->
                                 DropdownMenuItem(
-                                    text = { Text(option, fontSize = 12.sp) },
+                                    text = {
+                                        Text(
+                                            text = if (option in secretFundNames) "🔒 $option (Rahasia Kepsek)" else option,
+                                            fontSize = 12.sp
+                                        )
+                                    },
                                     onClick = {
                                         selectedKasToEdit = option
                                         inputRevenueAmount = (fundSourceBudgets[option] ?: 10000000.0).toLong().toString()

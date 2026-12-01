@@ -91,6 +91,7 @@ fun ReportScreen(
     transactions: List<TransactionEntity>,
     schoolProfile: com.example.data.model.SchoolProfile = com.example.data.model.SchoolProfile(),
     fundSources: List<String> = com.example.data.model.FundSourceDefaults.SOURCES,
+    secretFundNames: Set<String> = emptySet(),
     currentRole: com.example.data.model.UserRole = com.example.data.model.UserRole.BENDAHARA,
     bkuReportState: com.example.viewmodel.BkuReportState = com.example.viewmodel.BkuReportState(),
     onSelectFundSource: (String) -> Unit = {},
@@ -298,6 +299,7 @@ fun ReportScreen(
         if (subTab == 1) {
             RkasScreen(
                 fundSources = fundSources,
+                secretFundNames = secretFundNames,
                 schoolProfile = schoolProfile,
                 googleSheetsUrl = googleSheetsUrl,
                 spreadsheetDocUrl = spreadsheetDocUrl,
@@ -419,10 +421,10 @@ fun ReportScreen(
                     }
 
                     Text(
-                        text = selectedFundSource,
+                        text = if (selectedFundSource in secretFundNames) "🔒 $selectedFundSource" else selectedFundSource,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (selectedFundSource in secretFundNames) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -436,14 +438,15 @@ fun ReportScreen(
                 ) {
                     items(allSources) { fund ->
                         val isSelected = selectedFundSource.equals(fund, ignoreCase = true)
+                        val isSecretFund = fund in secretFundNames
                         FilterChip(
                             selected = isSelected,
                             onClick = { onSelectFundSource(fund) },
                             label = {
                                 Text(
-                                    text = fund,
+                                    text = if (isSecretFund) "🔒 $fund" else fund,
                                     fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isSelected || isSecretFund) FontWeight.Bold else FontWeight.Medium
                                 )
                             },
                             leadingIcon = if (isSelected) {
@@ -456,11 +459,11 @@ fun ReportScreen(
                                 }
                             } else null,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedContainerColor = if (isSecretFund) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary,
                                 selectedLabelColor = Color.White,
                                 selectedLeadingIconColor = Color.White,
-                                containerColor = Color(0xFFF1F5F9),
-                                labelColor = Color(0xFF334155)
+                                containerColor = if (isSecretFund) Color(0xFFFEE2E2) else Color(0xFFF1F5F9),
+                                labelColor = if (isSecretFund) Color(0xFF991B1B) else Color(0xFF334155)
                             ),
                             shape = RoundedCornerShape(12.dp)
                         )

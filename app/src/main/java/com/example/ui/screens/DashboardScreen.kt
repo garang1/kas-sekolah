@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +79,7 @@ fun DashboardScreen(
     userSession: com.example.data.model.UserAccountSession = com.example.data.model.UserAccountSession(),
     fundBalances: List<FundSourceBalance>,
     fundSources: List<String> = FundSourceDefaults.SOURCES,
+    secretFundNames: Set<String> = emptySet(),
     transactions: List<TransactionEntity>,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -252,16 +254,26 @@ fun DashboardScreen(
                     ) {
                         items(fundTabs) { tab ->
                             val isSelected = (selectedFundFilter.isBlank() && tab == "Semua") || selectedFundFilter.equals(tab, ignoreCase = true)
+                            val isSecretTab = tab in secretFundNames
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                color = when {
+                                    isSelected && isSecretTab -> Color(0xFFDC2626)
+                                    isSelected -> MaterialTheme.colorScheme.primary
+                                    isSecretTab -> Color(0xFFFEE2E2)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                },
                                 modifier = Modifier.clickable { onSelectFundFilter(tab) }
                             ) {
                                 Text(
-                                    text = tab,
+                                    text = if (isSecretTab) "🔒 $tab" else tab,
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        color = when {
+                                            isSelected -> Color.White
+                                            isSecretTab -> Color(0xFF991B1B)
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        fontWeight = if (isSelected || isSecretTab) FontWeight.Bold else FontWeight.Normal
                                     ),
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
@@ -300,6 +312,7 @@ fun DashboardScreen(
                 items(transactions, key = { it.id }) { tx ->
                     TransactionRowItem(
                         transaction = tx,
+                        isSecretFund = tx.fundSource in secretFundNames,
                         currencyFormatter = currencyFormatter,
                         dateFormatter = dateFormatter,
                         onEdit = { transactionToEdit = tx },
@@ -313,6 +326,7 @@ fun DashboardScreen(
             com.example.ui.components.EditTransactionDialog(
                 transaction = tx,
                 fundSources = activeSources,
+                secretFundNames = secretFundNames,
                 onDismiss = { transactionToEdit = null },
                 onSave = { updatedTx ->
                     transactionToEdit = null
@@ -378,10 +392,11 @@ fun FundBalanceCard(
     balanceItem: FundSourceBalance,
     currencyFormatter: NumberFormat
 ) {
-    ElevatedCard(
+    Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = if (balanceItem.isSecret) BorderStroke(1.5.dp, Color(0xFFFCA5A5)) else null,
         modifier = Modifier.width(235.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -522,6 +537,7 @@ fun FundBalanceCard(
 @Composable
 fun TransactionRowItem(
     transaction: TransactionEntity,
+    isSecretFund: Boolean = false,
     currencyFormatter: NumberFormat,
     dateFormatter: SimpleDateFormat,
     onEdit: () -> Unit,
@@ -598,12 +614,16 @@ fun TransactionRowItem(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (isSecretFund) Color(0xFFFEE2E2) else MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = transaction.fundSource,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                            text = if (isSecretFund) "🔒 ${transaction.fundSource}" else transaction.fundSource,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSecretFund) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }

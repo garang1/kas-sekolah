@@ -79,6 +79,7 @@ import java.util.Locale
 @Composable
 fun VoiceTransactionDialog(
     availableFundSources: List<String>,
+    secretFundNames: Set<String> = emptySet(),
     onDismiss: () -> Unit,
     onApplyToForm: (ParsedTransactionResult) -> Unit,
     onDirectSave: (ParsedTransactionResult) -> Unit
@@ -486,19 +487,37 @@ fun VoiceTransactionDialog(
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     items(sourcesList) { source ->
                                         val isSelected = result.fundSource.equals(source, ignoreCase = true)
+                                        val isSecretSource = source in secretFundNames
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.LightGray),
+                                            color = when {
+                                                isSelected && isSecretSource -> Color(0xFFFEE2E2)
+                                                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                                isSecretSource -> Color(0xFFFEF2F2)
+                                                else -> MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                1.dp,
+                                                when {
+                                                    isSelected && isSecretSource -> Color(0xFFDC2626)
+                                                    isSelected -> MaterialTheme.colorScheme.primary
+                                                    isSecretSource -> Color(0xFFFCA5A5)
+                                                    else -> Color.LightGray
+                                                }
+                                            ),
                                             modifier = Modifier.clickable {
                                                 parsedResult = result.copy(fundSource = source)
                                             }
                                         ) {
                                             Text(
-                                                text = source,
+                                                text = if (isSecretSource) "🔒 $source" else source,
                                                 fontSize = 11.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else Color.DarkGray,
+                                                fontWeight = if (isSelected || isSecretSource) FontWeight.Bold else FontWeight.Normal,
+                                                color = when {
+                                                    isSecretSource -> Color(0xFFDC2626)
+                                                    isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                                    else -> Color.DarkGray
+                                                },
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }

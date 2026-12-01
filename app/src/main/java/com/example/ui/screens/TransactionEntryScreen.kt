@@ -86,6 +86,7 @@ fun TransactionEntryScreen(
     userSession: com.example.data.model.UserAccountSession = com.example.data.model.UserAccountSession(),
     currentRole: com.example.data.model.UserRole = com.example.data.model.UserRole.BENDAHARA,
     fundSources: List<String> = FundSourceDefaults.SOURCES,
+    secretFundNames: Set<String> = emptySet(),
     onBack: () -> Unit = {},
     onSubmitTransaction: (title: String, amount: Double, type: String, fundSource: String, category: String, volume: Double, unitName: String, unitPrice: Double, notes: String, receiptUri: String?, date: Long) -> Unit
 ) {
@@ -658,7 +659,7 @@ fun TransactionEntryScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedTextField(
-                    value = fundSource,
+                    value = if (fundSource in secretFundNames) "🔒 $fundSource (Rahasia Kepsek)" else fundSource,
                     onValueChange = {},
                     readOnly = true,
                     label = { Text("Sumber Dana / Buku Kas *") },
@@ -675,13 +676,36 @@ fun TransactionEntryScreen(
                 ) {
                     fundSources.forEach { sourceOption ->
                         DropdownMenuItem(
-                            text = { Text(sourceOption) },
+                            text = {
+                                Text(
+                                    text = if (sourceOption in secretFundNames) "🔒 $sourceOption (Rahasia Kepsek)" else sourceOption,
+                                    color = if (sourceOption in secretFundNames) Color(0xFFDC2626) else Color.Unspecified,
+                                    fontWeight = if (sourceOption in secretFundNames) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
                             onClick = {
                                 fundSource = sourceOption
                                 expandedFundDropdown = false
                             }
                         )
                     }
+                }
+            }
+
+            if (fundSource in secretFundNames) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFEF2F2),
+                    border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "🔒 Pos Rahasia Kepala Sekolah: Transaksi pada pos ini hanya terlihat oleh Kepala Sekolah dan tidak disinkronkan ke Google Sheets.",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF991B1B),
+                        modifier = Modifier.padding(10.dp)
+                    )
                 }
             }
 
@@ -828,6 +852,7 @@ fun TransactionEntryScreen(
     if (showVoiceDialog) {
         VoiceTransactionDialog(
             availableFundSources = fundSources,
+            secretFundNames = secretFundNames,
             onDismiss = { showVoiceDialog = false },
             onApplyToForm = { result ->
                 title = result.title

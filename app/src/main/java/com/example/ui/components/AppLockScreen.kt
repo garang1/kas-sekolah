@@ -51,7 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -182,36 +183,92 @@ fun AppLockScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Peran Pengguna Aktif
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (selectedRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    ) {
+                    // Pemilih Peran Pengguna (Bendahara / Kepala Sekolah)
+                    if (deviceRoleLock == "ALL") {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
-                                imageVector = if (selectedRole == UserRole.BENDAHARA) Icons.Default.Person else Icons.Default.AdminPanelSettings,
-                                contentDescription = null,
-                                tint = if (selectedRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = selectedRole.label,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selectedRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
-                            )
+                            listOf(UserRole.BENDAHARA, UserRole.KEPALA_SEKOLAH).forEach { roleOption ->
+                                val isSel = selectedRole == roleOption
+                                val isKepsek = roleOption == UserRole.KEPALA_SEKOLAH
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = when {
+                                        isSel && isKepsek -> MaterialTheme.colorScheme.tertiary
+                                        isSel -> MaterialTheme.colorScheme.primary
+                                        else -> Color.Transparent
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag(if (isKepsek) "lock_role_kepsek" else "lock_role_bendahara")
+                                        .clickable {
+                                            selectedRole = roleOption
+                                            enteredPin = ""
+                                            errorMessage = null
+                                        }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isKepsek) Icons.Default.AdminPanelSettings else Icons.Default.Person,
+                                            contentDescription = null,
+                                            tint = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isKepsek) "Kepala Sekolah" else "Bendahara",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selectedRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selectedRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (selectedRole == UserRole.BENDAHARA) Icons.Default.Person else Icons.Default.AdminPanelSettings,
+                                    contentDescription = null,
+                                    tint = if (selectedRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "${selectedRole.label} (Terkunci)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selectedRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
+                                )
+                            }
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "Masukkan PIN",
+                        text = "Masukkan PIN ${if (selectedRole == UserRole.KEPALA_SEKOLAH) "Kepala Sekolah" else "Bendahara"}",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)

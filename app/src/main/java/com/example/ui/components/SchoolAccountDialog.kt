@@ -32,11 +32,14 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -137,6 +140,12 @@ fun SchoolAccountDialog(
     var newFundSourceInput by remember { mutableStateOf("") }
     var isNewFundSecret by remember { mutableStateOf(false) }
 
+    androidx.compose.runtime.LaunchedEffect(userSession.role) {
+        if (userSession.role != UserRole.KEPALA_SEKOLAH) {
+            isNewFundSecret = false
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},
@@ -213,19 +222,202 @@ fun SchoolAccountDialog(
                                 containerColor = if (activeRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
                             )
                         ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (activeRole == UserRole.BENDAHARA) Icons.Default.Person else Icons.Default.AdminPanelSettings,
+                                    contentDescription = null,
+                                    tint = if (activeRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Akun Aktif: ${activeRole.label}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (activeRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                    Text(
+                                        text = activeName,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Ganti Akun / Login Peran Section (Bendahara <-> Kepala Sekolah)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            )
+                        ) {
                             Column(modifier = Modifier.padding(14.dp)) {
-                                Text(
-                                    text = "Akun Aktif: ${activeRole.label}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = if (activeRole == UserRole.BENDAHARA) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onTertiaryContainer
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.SwapHoriz,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Ganti Akun / Login Peran:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(UserRole.BENDAHARA, UserRole.KEPALA_SEKOLAH).forEach { roleOption ->
+                                        val isSel = selectedRoleToLogin == roleOption
+                                        val isKepsek = roleOption == UserRole.KEPALA_SEKOLAH
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = when {
+                                                isSel && isKepsek -> MaterialTheme.colorScheme.tertiary
+                                                isSel -> MaterialTheme.colorScheme.primary
+                                                else -> MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSel) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag(if (isKepsek) "dialog_select_kepsek" else "dialog_select_bendahara")
+                                                .clickable {
+                                                    selectedRoleToLogin = roleOption
+                                                    pinInput = ""
+                                                }
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center,
+                                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isKepsek) Icons.Default.AdminPanelSettings else Icons.Default.Person,
+                                                    contentDescription = null,
+                                                    tint = if (isSel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = if (isKepsek) "Kepala Sekolah" else "Bendahara",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                OutlinedTextField(
+                                    value = loginNameInput,
+                                    onValueChange = { loginNameInput = it },
+                                    label = { Text("Nama Petugas", fontSize = 11.sp) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    singleLine = true
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = activeName,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                OutlinedTextField(
+                                    value = pinInput,
+                                    onValueChange = { if (it.length <= 6) pinInput = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text("PIN Keamanan (Default: 123456)", fontSize = 11.sp) },
+                                    placeholder = { Text("Masukkan 6 digit PIN") },
+                                    visualTransformation = PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("dialog_login_pin_input"),
+                                    shape = RoundedCornerShape(10.dp),
+                                    singleLine = true
                                 )
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Button(
+                                    onClick = {
+                                        val ok = onLoginAccount(selectedRoleToLogin, loginNameInput.ifBlank { selectedRoleToLogin.label }, pinInput)
+                                        if (ok) {
+                                            pinInput = ""
+                                        }
+                                    },
+                                    enabled = pinInput.isNotBlank(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("dialog_login_submit_button"),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (selectedRoleToLogin == UserRole.KEPALA_SEKOLAH) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                                    )
+                                ) {
+                                    Text(
+                                        text = "Login sebagai ${if (selectedRoleToLogin == UserRole.KEPALA_SEKOLAH) "Kepala Sekolah" else "Bendahara"}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Mode Kunci Perangkat (Dual Role vs Khusus)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            )
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text("Mode Perangkat Saat Layar Terkunci:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val modes = listOf(
+                                        "ALL" to "Dual Role",
+                                        "BENDAHARA" to "Bendahara",
+                                        "KEPALA_SEKOLAH" to "Kepsek"
+                                    )
+                                    modes.forEach { (modeKey, label) ->
+                                        val isModeSelected = deviceRoleLock == modeKey
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isModeSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, if (isModeSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable { onSetDeviceRoleLock(modeKey) }
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                fontSize = 10.sp,
+                                                fontWeight = if (isModeSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isModeSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -468,17 +660,49 @@ fun SchoolAccountDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (userSession.role == UserRole.KEPALA_SEKOLAH) {
-                                "Kepala Sekolah dapat aktifkan Pos Sumber Dana di bawah sebagai Rahasia"
-                            } else {
-                                "Kelola nama pos sumber dana resmi sekolah untuk pencatatan transaksi BKU."
-                            },
-                            fontSize = 10.sp,
-                            color = Color.Gray,
-                            lineHeight = 14.sp
-                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        if (userSession.role == UserRole.KEPALA_SEKOLAH) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFEF2F2),
+                                border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = Color(0xFFDC2626),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Mode Kepala Sekolah Aktif: Anda dapat membuat atau menandai Pos Sumber Dana sebagai Rahasia (🔒). Pos rahasia hanya terlihat oleh Kepala Sekolah dan tidak disinkronkan ke Google Sheets.",
+                                        fontSize = 10.sp,
+                                        color = Color(0xFF991B1B),
+                                        lineHeight = 14.sp
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Kelola nama pos sumber dana bersama sekolah. Untuk membuat atau melihat Pos Rahasia, silakan login sebagai Kepala Sekolah di tab Akun.",
+                                    fontSize = 10.sp,
+                                    color = Color.DarkGray,
+                                    lineHeight = 14.sp,
+                                    modifier = Modifier.padding(10.dp)
+                                )
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -490,113 +714,122 @@ fun SchoolAccountDialog(
                         }
 
                         displayList.forEachIndexed { index, oldSourceModel ->
-                            var currentItemName by remember(oldSourceModel.name) { mutableStateOf(oldSourceModel.name) }
-                            var isSecretItem by remember(oldSourceModel.isSecret) { mutableStateOf(oldSourceModel.isSecret) }
+                            androidx.compose.runtime.key(oldSourceModel.name) {
+                                var currentItemName by remember(oldSourceModel.name) { mutableStateOf(oldSourceModel.name) }
+                                var isSecretItem by remember(oldSourceModel.isSecret) { mutableStateOf(oldSourceModel.isSecret) }
 
-                            Card(
-                                shape = RoundedCornerShape(10.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (oldSourceModel.isSecret) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                ),
-                                border = if (oldSourceModel.isSecret) BorderStroke(1.dp, Color(0xFFFCA5A5)) else null,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = currentItemName,
-                                            onValueChange = { currentItemName = it },
-                                            label = {
-                                                Text(
-                                                    if (oldSourceModel.isSecret) "Pos Rahasia ${index + 1} 🔒" else "Pos ${index + 1}",
-                                                    fontSize = 10.sp
-                                                )
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(10.dp),
-                                            singleLine = true
-                                        )
-
-                                        IconButton(
-                                            onClick = {
-                                                if (currentItemName.isNotBlank()) {
-                                                    val trimmed = currentItemName.trim()
-                                                    if (trimmed != oldSourceModel.name) {
-                                                        onRenameFundSource(oldSourceModel.name, trimmed)
-                                                    }
-                                                    val updatedList = fundSourceListState.map {
-                                                        if (it.name == oldSourceModel.name) it.copy(name = trimmed, isSecret = isSecretItem) else it
-                                                    }
-                                                    fundSourceListState = updatedList
-                                                    onUpdateFundSources(updatedList)
-                                                    Toast.makeText(context, "Pos dana berhasil diperbarui", Toast.LENGTH_SHORT).show()
-                                                }
-                                            },
-                                            enabled = currentItemName.isNotBlank() && (currentItemName != oldSourceModel.name || isSecretItem != oldSourceModel.isSecret)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = "Simpan",
-                                                tint = if (currentItemName.isNotBlank() && (currentItemName != oldSourceModel.name || isSecretItem != oldSourceModel.isSecret)) MaterialTheme.colorScheme.primary else Color.LightGray
-                                            )
-                                        }
-
-                                        if (fundSourceListState.size > 1) {
-                                            IconButton(
-                                                onClick = {
-                                                    val newList = fundSourceListState.filter { it.name != oldSourceModel.name }
-                                                    fundSourceListState = newList
-                                                    onUpdateFundSources(newList)
-                                                }
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Close,
-                                                    contentDescription = "Hapus Pos",
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Secret Toggle (Hanya untuk Kepala Sekolah)
-                                    if (userSession.role == UserRole.KEPALA_SEKOLAH) {
-                                        Spacer(modifier = Modifier.height(4.dp))
+                                Card(
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (oldSourceModel.isSecret) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                    ),
+                                    border = if (oldSourceModel.isSecret) BorderStroke(1.dp, Color(0xFFFCA5A5)) else null,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                            OutlinedTextField(
+                                                value = currentItemName,
+                                                onValueChange = { currentItemName = it },
+                                                label = {
+                                                    Text(
+                                                        if (oldSourceModel.isSecret) "Pos Rahasia ${index + 1} 🔒" else "Pos ${index + 1}",
+                                                        fontSize = 10.sp
+                                                    )
+                                                },
+                                                modifier = Modifier.weight(1f),
+                                                shape = RoundedCornerShape(10.dp),
+                                                singleLine = true
+                                            )
+
+                                            IconButton(
+                                                onClick = {
+                                                    if (currentItemName.isNotBlank()) {
+                                                        val trimmed = currentItemName.trim()
+                                                        if (trimmed != oldSourceModel.name) {
+                                                            onRenameFundSource(oldSourceModel.name, trimmed)
+                                                        }
+                                                        val updatedList = fundSourceListState.map {
+                                                            if (it.name == oldSourceModel.name) it.copy(name = trimmed, isSecret = isSecretItem) else it
+                                                        }
+                                                        fundSourceListState = updatedList
+                                                        onUpdateFundSources(updatedList)
+                                                        Toast.makeText(context, "Pos dana berhasil diperbarui", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                                enabled = currentItemName.isNotBlank() && (currentItemName != oldSourceModel.name || isSecretItem != oldSourceModel.isSecret)
+                                            ) {
                                                 Icon(
-                                                    imageVector = if (isSecretItem) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                    contentDescription = null,
-                                                    tint = if (isSecretItem) Color(0xFFDC2626) else Color.Gray,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = if (isSecretItem) "Pos Rahasia" else "Pos Bersama",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = if (isSecretItem) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (isSecretItem) Color(0xFFDC2626) else Color.DarkGray
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Simpan",
+                                                    tint = if (currentItemName.isNotBlank() && (currentItemName != oldSourceModel.name || isSecretItem != oldSourceModel.isSecret)) MaterialTheme.colorScheme.primary else Color.LightGray
                                                 )
                                             }
-                                            Switch(
-                                                checked = isSecretItem,
-                                                onCheckedChange = { newSecret ->
-                                                    isSecretItem = newSecret
-                                                    val updatedList = fundSourceListState.map {
-                                                        if (it.name == oldSourceModel.name) it.copy(isSecret = newSecret) else it
+
+                                            val canDelete = if (userSession.role == UserRole.KEPALA_SEKOLAH) {
+                                                fundSourceListState.size > 1
+                                            } else {
+                                                displayList.size > 1
+                                            }
+                                            if (canDelete) {
+                                                IconButton(
+                                                    onClick = {
+                                                        val newList = fundSourceListState.filter { it.name != oldSourceModel.name }
+                                                        fundSourceListState = newList
+                                                        onUpdateFundSources(newList)
                                                     }
-                                                    fundSourceListState = updatedList
-                                                    onUpdateFundSources(updatedList)
-                                                },
-                                                modifier = Modifier.height(24.dp)
-                                            )
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Hapus Pos",
+                                                        tint = MaterialTheme.colorScheme.error
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Secret Toggle (Hanya untuk Kepala Sekolah)
+                                        if (userSession.role == UserRole.KEPALA_SEKOLAH) {
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.SpaceBetween
+                                            ) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(
+                                                        imageVector = if (isSecretItem) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                        contentDescription = null,
+                                                        tint = if (isSecretItem) Color(0xFFDC2626) else Color.Gray,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text(
+                                                        text = if (isSecretItem) "Pos Rahasia (Hanya Kepsek)" else "Pos Bersama (Kepsek & Bendahara)",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = if (isSecretItem) FontWeight.Bold else FontWeight.Medium,
+                                                        color = if (isSecretItem) Color(0xFFDC2626) else Color.DarkGray
+                                                    )
+                                                }
+                                                Switch(
+                                                    checked = isSecretItem,
+                                                    onCheckedChange = { newSecret ->
+                                                        isSecretItem = newSecret
+                                                        val updatedList = fundSourceListState.map {
+                                                            if (it.name == oldSourceModel.name) it.copy(isSecret = newSecret) else it
+                                                        }
+                                                        fundSourceListState = updatedList
+                                                        onUpdateFundSources(updatedList)
+                                                    },
+                                                    modifier = Modifier
+                                                        .height(24.dp)
+                                                        .testTag("switch_secret_${oldSourceModel.name}")
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -610,10 +843,13 @@ fun SchoolAccountDialog(
 
                         Card(
                             shape = RoundedCornerShape(10.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isNewFundSecret) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                            ),
+                            border = if (isNewFundSecret) BorderStroke(1.dp, Color(0xFFFCA5A5)) else null,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.padding(8.dp)) {
+                            Column(modifier = Modifier.padding(10.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -623,7 +859,9 @@ fun SchoolAccountDialog(
                                         value = newFundSourceInput,
                                         onValueChange = { newFundSourceInput = it },
                                         placeholder = { Text(if (isNewFundSecret) "Nama Pos Rahasia (cth: Dana Taktis)" else "Nama Pos Baru (cth: Koperasi Guru)", fontSize = 11.sp) },
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("new_fund_name_input"),
                                         shape = RoundedCornerShape(10.dp),
                                         singleLine = true
                                     )
@@ -632,50 +870,77 @@ fun SchoolAccountDialog(
                                             if (newFundSourceInput.isNotBlank()) {
                                                 val cleanName = newFundSourceInput.trim()
                                                 if (fundSourceListState.none { it.name.equals(cleanName, ignoreCase = true) }) {
-                                                    val newList = fundSourceListState + FundSourceModel(name = cleanName, isSecret = isNewFundSecret)
+                                                    val secretFlag = if (userSession.role == UserRole.KEPALA_SEKOLAH) isNewFundSecret else false
+                                                    val newList = fundSourceListState + FundSourceModel(name = cleanName, isSecret = secretFlag)
                                                     fundSourceListState = newList
                                                     onUpdateFundSources(newList)
                                                     newFundSourceInput = ""
                                                     isNewFundSecret = false
-                                                    Toast.makeText(context, "Pos dana berhasil ditambahkan", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (secretFlag) "Pos Rahasia '$cleanName' berhasil dibuat 🔒" else "Pos dana berhasil ditambahkan",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
                                                 } else {
                                                     Toast.makeText(context, "Nama pos sudah ada", Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                         },
                                         shape = RoundedCornerShape(10.dp),
-                                        enabled = newFundSourceInput.isNotBlank()
+                                        enabled = newFundSourceInput.isNotBlank(),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (isNewFundSecret) Color(0xFFDC2626) else MaterialTheme.colorScheme.primary
+                                        ),
+                                        modifier = Modifier.testTag("add_new_fund_button")
                                     ) {
                                         Text("Tambah", fontSize = 11.sp)
                                     }
                                 }
 
                                 if (userSession.role == UserRole.KEPALA_SEKOLAH) {
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { isNewFundSecret = !isNewFundSecret }
+                                            .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
                                             Icon(
-                                                imageVector = if (isNewFundSecret) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                imageVector = if (isNewFundSecret) Icons.Default.Lock else Icons.Default.Visibility,
                                                 contentDescription = null,
                                                 tint = if (isNewFundSecret) Color(0xFFDC2626) else Color.Gray,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = if (isNewFundSecret) "Pos Rahasia" else "Pos Bersama",
-                                                fontSize = 11.sp,
-                                                fontWeight = if (isNewFundSecret) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isNewFundSecret) Color(0xFFDC2626) else Color.DarkGray
-                                            )
+                                            Column {
+                                                Text(
+                                                    text = if (isNewFundSecret) "Tandai sebagai Pos Rahasia 🔒" else "Pos Bersama (Kepsek & Bendahara)",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isNewFundSecret) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isNewFundSecret) Color(0xFFDC2626) else Color.DarkGray
+                                                )
+                                                if (isNewFundSecret) {
+                                                    Text(
+                                                        text = "Hanya bisa dilihat oleh Kepala Sekolah",
+                                                        fontSize = 9.sp,
+                                                        color = Color(0xFFB91C1C)
+                                                    )
+                                                }
+                                            }
                                         }
                                         Switch(
                                             checked = isNewFundSecret,
                                             onCheckedChange = { isNewFundSecret = it },
-                                            modifier = Modifier.height(24.dp)
+                                            modifier = Modifier
+                                                .height(24.dp)
+                                                .testTag("new_fund_secret_switch")
                                         )
                                     }
                                 }
