@@ -1,10 +1,13 @@
 package com.example
 
+import com.example.data.model.SchoolProfile
 import com.example.data.model.TransactionEntity
 import com.example.data.model.effectiveUnitName
 import com.example.data.model.effectiveUnitPrice
 import com.example.data.model.effectiveVolume
 import com.example.data.repository.GoogleSheetsSyncRepository
+import com.example.ui.screens.buildBkuPrintHtml
+import com.example.viewmodel.TransactionWithBalance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,5 +144,51 @@ class BkuExportUnitPriceTest {
         // Row 3: ID 30 DITOLAK -> unitPrice fallback 300000 / 3 = 100000, Saldo remains 750000
         assertTrue(lines[3].startsWith("3,30,"))
         assertTrue(lines[3].contains(",3,\"paket\",100000,0,300000,750000,\"DITOLAK\""))
+    }
+
+    @Test
+    fun testBuildBkuPrintHtml_includesHargaSatuanColumnAndEscapesHtml() {
+        val tx1 = TransactionEntity(
+            id = 1,
+            title = "Kertas & Tinta <Printer>",
+            amount = 250000.0,
+            type = "PENGELUARAN",
+            fundSource = "BOS Reguler",
+            volume = 5.0,
+            unitName = "rim",
+            unitPrice = 50000.0,
+            date = 1731400001000L,
+            recordedByRole = "Bendahara"
+        )
+        val tx2 = TransactionEntity(
+            id = 2,
+            title = "Spidol Papan",
+            amount = 150000.0,
+            type = "PENGELUARAN",
+            fundSource = "BOS Reguler",
+            volume = 2.0,
+            unitName = "buah",
+            unitPrice = 0.0,
+            date = 1731400002000L,
+            recordedByRole = "Kepala Sekolah"
+        )
+
+        val html = buildBkuPrintHtml(
+            selectedFundSource = "BOS Reguler",
+            schoolProfile = SchoolProfile(schoolName = "SDN 33"),
+            listWithRunningBalance = listOf(
+                TransactionWithBalance(tx1, -250000.0),
+                TransactionWithBalance(tx2, -400000.0)
+            ),
+            totalIncome = 0.0,
+            totalExpense = 400000.0,
+            netBalance = -400000.0
+        )
+
+        assertTrue(html.contains("@page { size: A4 landscape;"))
+        assertTrue(html.contains(">Harga Satuan</th>"))
+        assertTrue(html.contains("Kertas &amp; Tinta &lt;Printer&gt;"))
+        assertTrue(html.contains("50.000"))
+        assertTrue(html.contains("75.000"))
     }
 }

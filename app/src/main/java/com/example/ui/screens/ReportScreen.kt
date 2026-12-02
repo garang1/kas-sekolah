@@ -141,111 +141,26 @@ fun ReportScreen(
                 return
             }
 
+            val fullHtml = buildBkuPrintHtml(
+                selectedFundSource = selectedFundSource,
+                schoolProfile = schoolProfile,
+                listWithRunningBalance = listWithRunningBalance,
+                totalIncome = totalIncome,
+                totalExpense = totalExpense,
+                netBalance = netBalance
+            )
+
             val webView = WebView(context)
             webView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     val printAdapter = webView.createPrintDocumentAdapter("BKU_${selectedFundSource.replace(" ", "_")}")
                     val jobName = "Laporan BKU - $selectedFundSource"
-                    printManager.print(jobName, printAdapter, PrintAttributes.Builder().build())
+                    val printAttributes = PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
+                        .build()
+                    printManager.print(jobName, printAdapter, printAttributes)
                 }
             }
-
-            val htmlRows = StringBuilder()
-            listWithRunningBalance.forEachIndexed { index, (item, runningBalance) ->
-                val effVol = item.effectiveVolume()
-                val volumeStr = if (effVol % 1.0 == 0.0) effVol.toInt().toString() else effVol.toString()
-                val unitStr = item.effectiveUnitName()
-                val unitPriceStr = currencyFormatter.format(item.effectiveUnitPrice())
-                val dateStr = dateFormatter.format(Date(item.date))
-                val inStr = if (item.type == "PEMASUKAN") currencyFormatter.format(item.amount) else "-"
-                val outStr = if (item.type == "PENGELUARAN") currencyFormatter.format(item.amount) else "-"
-                val balStr = currencyFormatter.format(runningBalance)
-                val roleStr = if (item.recordedByRole.contains("Kepala", ignoreCase = true)) "Kepsek" else "Bendahara"
-                
-                htmlRows.append("""
-                    <tr>
-                        <td style="text-align:center; padding:6px; border:1px solid #ccc;">${index + 1}</td>
-                        <td style="text-align:center; padding:6px; border:1px solid #ccc;">$dateStr</td>
-                        <td style="padding:6px; border:1px solid #ccc;">${item.title}</td>
-                        <td style="text-align:center; padding:6px; border:1px solid #ccc;">$volumeStr</td>
-                        <td style="text-align:center; padding:6px; border:1px solid #ccc;">$unitStr</td>
-                        <td style="text-align:right; padding:6px; border:1px solid #ccc;">$unitPriceStr</td>
-                        <td style="text-align:right; padding:6px; border:1px solid #ccc; color:#059669;">$inStr</td>
-                        <td style="text-align:right; padding:6px; border:1px solid #ccc; color:#dc2626;">$outStr</td>
-                        <td style="text-align:right; padding:6px; border:1px solid #ccc; font-weight:bold;">$balStr</td>
-                        <td style="text-align:center; padding:6px; border:1px solid #ccc;">$roleStr</td>
-                    </tr>
-                """.trimIndent())
-            }
-
-            val fullHtml = """
-                <!DOCTYPE html>
-                <html>
-                <head>
-                    <meta charset="utf-8">
-                    <title>Buku Kas Umum - $selectedFundSource</title>
-                    <style>
-                        body { font-family: sans-serif; font-size: 11px; margin: 20px; color: #1e293b; }
-                        h2, h3, p { margin: 2px 0; text-align: center; }
-                        table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 10px; }
-                        th { background-color: #1e40af; color: white; padding: 8px; border: 1px solid #1e3a8a; }
-                        .summary { margin-top: 14px; display: flex; justify-content: space-between; font-weight: bold; }
-                        .signature-table { width: 100%; margin-top: 40px; border: none; }
-                        .signature-table td { border: none; text-align: center; width: 50%; }
-                    </style>
-                </head>
-                <body>
-                    <h2>${schoolProfile.schoolName.uppercase()}</h2>
-                    <p>NPSN: ${schoolProfile.npsn} • ${schoolProfile.address}</p>
-                    <hr style="border: 1px solid #333; margin: 8px 0 14px 0;">
-                    <h3>LAPORAN BUKU KAS UMUM (BKU)</h3>
-                    <p>Sumber Dana: <strong>$selectedFundSource</strong></p>
-                    
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width:28px;">No</th>
-                                <th style="width:65px;">Tanggal</th>
-                                <th>Uraian Transaksi</th>
-                                <th style="width:48px;">Volume</th>
-                                <th style="width:52px;">Satuan</th>
-                                <th style="width:82px;">Harga Satuan</th>
-                                <th style="width:85px;">Pemasukan</th>
-                                <th style="width:85px;">Pengeluaran</th>
-                                <th style="width:90px;">Saldo</th>
-                                <th style="width:62px;">Pencatat</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            $htmlRows
-                        </tbody>
-                    </table>
-
-                    <div style="margin-top:14px; padding:8px; background:#f1f5f9; border-radius:6px;">
-                        <p style="text-align:left; margin:3px 0;"><strong>Total Pemasukan:</strong> ${currencyFormatter.format(totalIncome)}</p>
-                        <p style="text-align:left; margin:3px 0;"><strong>Total Pengeluaran:</strong> ${currencyFormatter.format(totalExpense)}</p>
-                        <p style="text-align:left; margin:3px 0;"><strong>Saldo Akhir:</strong> ${currencyFormatter.format(netBalance)}</p>
-                    </div>
-
-                    <table class="signature-table">
-                        <tr>
-                            <td>
-                                Mengetahui,<br>
-                                <strong>Kepala Sekolah</strong><br><br><br><br>
-                                <u><strong>${schoolProfile.kepalaSekolahName}</strong></u><br>
-                                NIP. ${schoolProfile.kepalaSekolahNip}
-                            </td>
-                            <td>
-                                Dibuat oleh,<br>
-                                <strong>Bendahara Sekolah</strong><br><br><br><br>
-                                <u><strong>${schoolProfile.bendaharaName}</strong></u><br>
-                                NIP. ${schoolProfile.bendaharaNip}
-                            </td>
-                        </tr>
-                    </table>
-                </body>
-                </html>
-            """.trimIndent()
 
             webView.loadDataWithBaseURL(null, fullHtml, "text/html", "UTF-8", null)
         } catch (e: Exception) {
@@ -648,3 +563,151 @@ fun ReportScreen(
         )
     }
 }
+
+private fun escapeHtml(text: String): String {
+    return text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;")
+}
+
+internal fun buildBkuPrintHtml(
+    selectedFundSource: String,
+    schoolProfile: com.example.data.model.SchoolProfile,
+    listWithRunningBalance: List<com.example.viewmodel.TransactionWithBalance>,
+    totalIncome: Double,
+    totalExpense: Double,
+    netBalance: Double
+): String {
+    val currencyFormatter = NumberFormat.getCurrencyInstance(Locale("id", "ID")).apply {
+        maximumFractionDigits = 0
+        minimumFractionDigits = 0
+    }
+    val dateFormatter = SimpleDateFormat("dd/MM/yyyy", Locale("id", "ID"))
+
+    val htmlRows = StringBuilder()
+    if (listWithRunningBalance.isEmpty()) {
+        htmlRows.append(
+            """
+            <tr>
+                <td colspan="10" style="text-align:center; padding:14px; border:1px solid #cbd5e1; color:#64748b;">
+                    Belum ada transaksi pada sumber dana ini.
+                </td>
+            </tr>
+            """.trimIndent()
+        )
+    } else {
+        listWithRunningBalance.forEachIndexed { index, (item, runningBalance) ->
+            val effVol = item.effectiveVolume()
+            val volumeStr = if (effVol % 1.0 == 0.0) effVol.toInt().toString() else effVol.toString()
+            val unitStr = escapeHtml(item.effectiveUnitName())
+            val unitPriceStr = escapeHtml(currencyFormatter.format(item.effectiveUnitPrice()))
+            val dateStr = dateFormatter.format(Date(item.date))
+            val inStr = if (item.type == "PEMASUKAN") escapeHtml(currencyFormatter.format(item.amount)) else "-"
+            val outStr = if (item.type == "PENGELUARAN") escapeHtml(currencyFormatter.format(item.amount)) else "-"
+            val balStr = escapeHtml(currencyFormatter.format(runningBalance))
+            val roleStr = if (item.recordedByRole.contains("Kepala", ignoreCase = true)) "Kepsek" else "Bendahara"
+
+            htmlRows.append(
+                """
+                <tr>
+                    <td style="text-align:center;">${index + 1}</td>
+                    <td style="text-align:center; white-space:nowrap;">$dateStr</td>
+                    <td>${escapeHtml(item.title)}</td>
+                    <td style="text-align:center; white-space:nowrap;">$volumeStr</td>
+                    <td style="text-align:center;">$unitStr</td>
+                    <td style="text-align:right; white-space:nowrap;">$unitPriceStr</td>
+                    <td style="text-align:right; white-space:nowrap; color:#059669;">$inStr</td>
+                    <td style="text-align:right; white-space:nowrap; color:#dc2626;">$outStr</td>
+                    <td style="text-align:right; white-space:nowrap; font-weight:bold;">$balStr</td>
+                    <td style="text-align:center; white-space:nowrap;">$roleStr</td>
+                </tr>
+                """.trimIndent()
+            )
+        }
+    }
+
+    val safeFund = escapeHtml(selectedFundSource)
+    val safeSchoolName = escapeHtml(schoolProfile.schoolName.uppercase())
+    val safeNpsn = escapeHtml(schoolProfile.npsn)
+    val safeAddress = escapeHtml(schoolProfile.address)
+    val safeKepsek = escapeHtml(schoolProfile.kepalaSekolahName)
+    val safeKepsekNip = escapeHtml(schoolProfile.kepalaSekolahNip)
+    val safeBendahara = escapeHtml(schoolProfile.bendaharaName)
+    val safeBendaharaNip = escapeHtml(schoolProfile.bendaharaNip)
+
+    return """
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Buku Kas Umum - $safeFund</title>
+            <style>
+                @page { size: A4 landscape; margin: 12mm; }
+                body { font-family: sans-serif; font-size: 11px; margin: 16px; color: #1e293b; }
+                h2, h3, p { margin: 2px 0; text-align: center; }
+                table.bku-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 10px; }
+                table.bku-table th { background-color: #1e40af; color: white; padding: 7px 6px; border: 1px solid #1e3a8a; white-space: nowrap; }
+                table.bku-table td { padding: 6px; border: 1px solid #cbd5e1; vertical-align: middle; }
+                table.bku-table tbody tr:nth-child(even) { background-color: #f8fafc; }
+                .summary-box { margin-top: 14px; padding: 8px 10px; background: #f1f5f9; border-radius: 6px; border: 1px solid #cbd5e1; }
+                .signature-table { width: 100%; margin-top: 32px; border: none; }
+                .signature-table td { border: none; text-align: center; width: 50%; }
+            </style>
+        </head>
+        <body>
+            <h2>$safeSchoolName</h2>
+            <p>NPSN: $safeNpsn • $safeAddress</p>
+            <hr style="border: 1px solid #333; margin: 8px 0 14px 0;">
+            <h3>LAPORAN BUKU KAS UMUM (BKU)</h3>
+            <p>Sumber Dana: <strong>$safeFund</strong></p>
+
+            <table class="bku-table">
+                <thead>
+                    <tr>
+                        <th style="width:4%;">No</th>
+                        <th style="width:9%;">Tanggal</th>
+                        <th style="width:23%;">Uraian Transaksi</th>
+                        <th style="width:6%;">Volume</th>
+                        <th style="width:7%;">Satuan</th>
+                        <th style="width:11%;">Harga Satuan</th>
+                        <th style="width:11%;">Pemasukan</th>
+                        <th style="width:11%;">Pengeluaran</th>
+                        <th style="width:11%;">Saldo</th>
+                        <th style="width:7%;">Pencatat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    $htmlRows
+                </tbody>
+            </table>
+
+            <div class="summary-box">
+                <p style="text-align:left; margin:3px 0;"><strong>Total Pemasukan:</strong> ${escapeHtml(currencyFormatter.format(totalIncome))}</p>
+                <p style="text-align:left; margin:3px 0;"><strong>Total Pengeluaran:</strong> ${escapeHtml(currencyFormatter.format(totalExpense))}</p>
+                <p style="text-align:left; margin:3px 0;"><strong>Saldo Akhir:</strong> ${escapeHtml(currencyFormatter.format(netBalance))}</p>
+            </div>
+
+            <table class="signature-table">
+                <tr>
+                    <td>
+                        Mengetahui,<br>
+                        <strong>Kepala Sekolah</strong><br><br><br><br>
+                        <u><strong>$safeKepsek</strong></u><br>
+                        NIP. $safeKepsekNip
+                    </td>
+                    <td>
+                        Dibuat oleh,<br>
+                        <strong>Bendahara Sekolah</strong><br><br><br><br>
+                        <u><strong>$safeBendahara</strong></u><br>
+                        NIP. $safeBendaharaNip
+                    </td>
+                </tr>
+            </table>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
