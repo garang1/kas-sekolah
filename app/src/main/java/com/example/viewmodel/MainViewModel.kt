@@ -1136,7 +1136,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun exportToCsv(context: android.content.Context, selectedFundSource: String? = null) {
         viewModelScope.launch {
-            val all = allTransactions.value
+            val all = withContext(Dispatchers.IO) {
+                repository.getAllTransactionsSync()
+            }
             val secretSources = customFundSources.value.filter { it.isSecret }.map { it.name }.toSet()
 
             // Jika pos dana yang dipilih adalah rahasia, pastikan hanya Kepsek yang bisa ekspor

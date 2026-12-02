@@ -59,3 +59,28 @@ object FundSourceDefaults {
         "Hibah / Lainnya" to 0.0
     )
 }
+
+fun TransactionEntity.effectiveVolume(): Double = if (volume > 0.0) volume else 1.0
+
+fun TransactionEntity.effectiveUnitName(): String {
+    val rawSat = unitName.trim()
+    val isRupiahOrNumeric = rawSat.startsWith("Rp", ignoreCase = true) || rawSat.matches(Regex("^[0-9.,\\s]+$"))
+    return if (isRupiahOrNumeric || rawSat.isBlank()) {
+        if (type == "PEMASUKAN") "transaksi" else "buah"
+    } else {
+        rawSat
+    }
+}
+
+fun TransactionEntity.effectiveUnitPrice(): Double {
+    if (unitPrice > 0.0) return unitPrice
+    val rawSat = unitName.trim()
+    val isRupiahOrNumeric = rawSat.startsWith("Rp", ignoreCase = true) || rawSat.matches(Regex("^[0-9.,\\s]+$"))
+    if (isRupiahOrNumeric) {
+        val parsed = rawSat.replace("[^0-9]".toRegex(), "").toDoubleOrNull() ?: 0.0
+        if (parsed > 0.0) return parsed
+    }
+    val vol = effectiveVolume()
+    return if (vol > 0.0) amount / vol else amount
+}
+

@@ -7,6 +7,9 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import com.example.data.dao.TransactionDao
 import com.example.data.model.TransactionEntity
+import com.example.data.model.effectiveUnitName
+import com.example.data.model.effectiveUnitPrice
+import com.example.data.model.effectiveVolume
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -48,6 +51,40 @@ class GoogleSheetsSyncRepository(
 
     companion object {
         private const val TAG = "GoogleSheetsSync"
+
+        private fun escapeCsvField(value: String): String {
+            return "\"${value.replace("\"", "\"\"")}\""
+        }
+
+        fun buildCsvContent(transactions: List<TransactionEntity>): String {
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+            val csvBuilder = StringBuilder()
+            csvBuilder.append("No,ID,Tanggal,Sumber Dana,Tipe,Uraian Transaksi,Volume,Satuan,Harga Satuan (Rp),Penerimaan (Rp),Pengeluaran (Rp),Saldo (Rp),Status Approval,Pencatat,Catatan\n")
+
+            val orderedTransactions = transactions.sortedWith(compareBy({ it.date }, { it.id }))
+            var runningBalance = 0L
+
+            orderedTransactions.forEachIndexed { index, tx ->
+                val dateStr = dateFormat.format(Date(tx.date))
+                val income = if (tx.type == "PEMASUKAN") tx.amount.toLong() else 0L
+                val expense = if (tx.type == "PENGELUARAN") tx.amount.toLong() else 0L
+                if (tx.approvalStatus != "DITOLAK") {
+                    runningBalance += (income - expense)
+                }
+
+                val cleanNotes = tx.notes.replace(Regex("^Vol:\\s*[^•]+•\\s*", RegexOption.IGNORE_CASE), "").trim()
+                val vol = tx.effectiveVolume()
+                val volDisplay = if (vol % 1.0 == 0.0) vol.toLong().toString() else vol.toString()
+                val sat = tx.effectiveUnitName()
+                val uPrice = tx.effectiveUnitPrice().toLong()
+
+                csvBuilder.append(
+                    "${index + 1},${tx.id},${escapeCsvField(dateStr)},${escapeCsvField(tx.fundSource)},${escapeCsvField(tx.type)},${escapeCsvField(tx.title)},$volDisplay,${escapeCsvField(sat)},$uPrice,$income,$expense,$runningBalance,${escapeCsvField(tx.approvalStatus)},${escapeCsvField(tx.recordedByRole)},${escapeCsvField(cleanNotes)}\n"
+                )
+            }
+
+            return csvBuilder.toString()
+        }
 
         val APPS_SCRIPT_TEMPLATE = """
 function doPost(e) {
@@ -967,38 +1004,8 @@ function cleanupDefaultSheet(ss) {
                 File(context.cacheDir, fileName)
             }
 
-            val csvBuilder = StringBuilder()
-            // Header for Google Sheets / Excel Indonesian BKU standard
-            csvBuilder.append("No,ID,Tanggal,Sumber Dana,Tipe,Uraian Transaksi,Volume,Satuan,Harga Satuan (Rp),Penerimaan (Rp),Pengeluaran (Rp),Status Approval,Pencatat,Catatan\n")
-
-            transactions.forEachIndexed { index, tx ->
-                val dateStr = dateFormat.format(Date(tx.date))
-                val income = if (tx.type == "PEMASUKAN") tx.amount.toLong() else 0
-                val expense = if (tx.type == "PENGELUARAN") tx.amount.toLong() else 0
-                val escapedTitle = "\"${tx.title.replace("\"", "\"\"")}\""
-                val cleanNotes = tx.notes.replace(Regex("^Vol:\\s*[^•]+•\\s*", RegexOption.IGNORE_CASE), "").trim()
-                val escapedNotes = "\"${cleanNotes.replace("\"", "\"\"")}\""
-                val vol = if (tx.volume > 0) tx.volume else 1.0
-                val rawSat = tx.unitName.trim().ifBlank { if (tx.type == "PEMASUKAN") "transaksi" else "buah" }
-                val isRupiahOrNumeric = rawSat.startsWith("Rp", ignoreCase = true) || rawSat.matches(Regex("^[0-9.,\\s]+$"))
-                val sat = if (isRupiahOrNumeric) {
-                    if (tx.type == "PEMASUKAN") "transaksi" else "buah"
-                } else {
-                    rawSat
-                }
-                var uPrice = if (tx.unitPrice > 0) tx.unitPrice.toLong() else 0L
-                if (isRupiahOrNumeric && uPrice <= 0L) {
-                    val parsed = rawSat.replace("[^0-9]".toRegex(), "").toLongOrNull() ?: 0L
-                    if (parsed > 0L) uPrice = parsed
-                }
-                if (uPrice <= 0L) {
-                    uPrice = if (vol > 0) (tx.amount / vol).toLong() else tx.amount.toLong()
-                }
-
-                csvBuilder.append("${index + 1},${tx.id},\"$dateStr\",\"${tx.fundSource}\",\"${tx.type}\",$escapedTitle,$vol,\"$sat\",$uPrice,$income,$expense,\"${tx.approvalStatus}\",\"${tx.recordedByRole}\",$escapedNotes\n")
-            }
-
-            file.writeText(csvBuilder.toString(), Charsets.UTF_8)
+            val csvContent = buildCsvContent(transactions)
+            file.writeText("\uFEFF" + csvContent, Charsets.UTF_8)
 
             // Beritahukan Android Media Scanner agar file langsung muncul di File Manager HP (Storage Internal)
             try {

@@ -67,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.FundSourceDefaults
 import com.example.data.model.TransactionEntity
+import com.example.data.model.effectiveUnitName
+import com.example.data.model.effectiveUnitPrice
+import com.example.data.model.effectiveVolume
 import com.example.data.repository.SyncState
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
@@ -149,8 +152,10 @@ fun ReportScreen(
 
             val htmlRows = StringBuilder()
             listWithRunningBalance.forEachIndexed { index, (item, runningBalance) ->
-                val volumeStr = if (item.volume % 1.0 == 0.0) item.volume.toInt().toString() else item.volume.toString()
-                val unitStr = item.unitName.ifBlank { "-" }
+                val effVol = item.effectiveVolume()
+                val volumeStr = if (effVol % 1.0 == 0.0) effVol.toInt().toString() else effVol.toString()
+                val unitStr = item.effectiveUnitName()
+                val unitPriceStr = currencyFormatter.format(item.effectiveUnitPrice())
                 val dateStr = dateFormatter.format(Date(item.date))
                 val inStr = if (item.type == "PEMASUKAN") currencyFormatter.format(item.amount) else "-"
                 val outStr = if (item.type == "PENGELUARAN") currencyFormatter.format(item.amount) else "-"
@@ -164,6 +169,7 @@ fun ReportScreen(
                         <td style="padding:6px; border:1px solid #ccc;">${item.title}</td>
                         <td style="text-align:center; padding:6px; border:1px solid #ccc;">$volumeStr</td>
                         <td style="text-align:center; padding:6px; border:1px solid #ccc;">$unitStr</td>
+                        <td style="text-align:right; padding:6px; border:1px solid #ccc;">$unitPriceStr</td>
                         <td style="text-align:right; padding:6px; border:1px solid #ccc; color:#059669;">$inStr</td>
                         <td style="text-align:right; padding:6px; border:1px solid #ccc; color:#dc2626;">$outStr</td>
                         <td style="text-align:right; padding:6px; border:1px solid #ccc; font-weight:bold;">$balStr</td>
@@ -198,15 +204,16 @@ fun ReportScreen(
                     <table>
                         <thead>
                             <tr>
-                                <th style="width:30px;">No</th>
-                                <th style="width:70px;">Tanggal</th>
+                                <th style="width:28px;">No</th>
+                                <th style="width:65px;">Tanggal</th>
                                 <th>Uraian Transaksi</th>
-                                <th style="width:55px;">Volume</th>
-                                <th style="width:55px;">Satuan</th>
-                                <th style="width:90px;">Pemasukan</th>
-                                <th style="width:90px;">Pengeluaran</th>
-                                <th style="width:95px;">Saldo</th>
-                                <th style="width:65px;">Pencatat</th>
+                                <th style="width:48px;">Volume</th>
+                                <th style="width:52px;">Satuan</th>
+                                <th style="width:82px;">Harga Satuan</th>
+                                <th style="width:85px;">Pemasukan</th>
+                                <th style="width:85px;">Pengeluaran</th>
+                                <th style="width:90px;">Saldo</th>
+                                <th style="width:62px;">Pencatat</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -526,7 +533,7 @@ fun ReportScreen(
                 .background(Color.White, RoundedCornerShape(12.dp))
                 .horizontalScroll(scrollState)
         ) {
-            Column(modifier = Modifier.width(1060.dp)) {
+            Column(modifier = Modifier.width(1140.dp)) {
                 // Table Header
                 Row(
                     modifier = Modifier
@@ -537,9 +544,10 @@ fun ReportScreen(
                 ) {
                     Text("No", modifier = Modifier.width(36.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
                     Text("Tanggal", modifier = Modifier.width(90.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
-                    Text("Uraian Transaksi", modifier = Modifier.width(240.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
-                    Text("Volume", modifier = Modifier.width(70.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+                    Text("Uraian Transaksi", modifier = Modifier.width(230.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
+                    Text("Volume", modifier = Modifier.width(65.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
                     Text("Satuan", modifier = Modifier.width(70.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+                    Text("Harga Satuan", modifier = Modifier.width(115.dp).padding(end = 6.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
                     Text("Pemasukan", modifier = Modifier.width(120.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
                     Text("Pengeluaran", modifier = Modifier.width(120.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
                     Text("Saldo", modifier = Modifier.width(120.dp), style = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold))
@@ -558,8 +566,10 @@ fun ReportScreen(
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth()) {
                         itemsIndexed(listWithRunningBalance) { index, (item, runningBalance) ->
-                            val volumeDisplay = if (item.volume % 1.0 == 0.0) item.volume.toInt().toString() else item.volume.toString()
-                            val unitDisplay = item.unitName.ifBlank { "-" }
+                            val effVol = item.effectiveVolume()
+                            val volumeDisplay = if (effVol % 1.0 == 0.0) effVol.toInt().toString() else effVol.toString()
+                            val unitDisplay = item.effectiveUnitName()
+                            val unitPriceDisplay = currencyFormatter.format(item.effectiveUnitPrice())
 
                             Row(
                                 modifier = Modifier
@@ -570,9 +580,14 @@ fun ReportScreen(
                             ) {
                                 Text("${index + 1}", modifier = Modifier.width(36.dp), style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF1E293B)))
                                 Text(dateFormatter.format(Date(item.date)), modifier = Modifier.width(90.dp), style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF334155)))
-                                Text(item.title, modifier = Modifier.width(240.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A)))
-                                Text(volumeDisplay, modifier = Modifier.width(70.dp), style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF334155), textAlign = TextAlign.Center))
+                                Text(item.title, modifier = Modifier.width(230.dp), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A)))
+                                Text(volumeDisplay, modifier = Modifier.width(65.dp), style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF334155), textAlign = TextAlign.Center))
                                 Text(unitDisplay, modifier = Modifier.width(70.dp), style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF334155), textAlign = TextAlign.Center))
+                                Text(
+                                    text = unitPriceDisplay,
+                                    modifier = Modifier.width(115.dp).padding(end = 6.dp),
+                                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF334155), fontWeight = FontWeight.Medium)
+                                )
                                 Text(
                                     if (item.type == "PEMASUKAN") currencyFormatter.format(item.amount) else "-",
                                     modifier = Modifier.width(120.dp),
