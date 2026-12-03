@@ -133,6 +133,8 @@ fun ReportScreen(
     val totalExpense = bkuReportState.totalExpense
     val netBalance = bkuReportState.netBalance
 
+    var activePrintWebView by remember { mutableStateOf<WebView?>(null) }
+
     fun generateAndPrintPdf() {
         try {
             val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
@@ -151,6 +153,7 @@ fun ReportScreen(
             )
 
             val webView = WebView(context)
+            activePrintWebView = webView
             webView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     val printAdapter = webView.createPrintDocumentAdapter("BKU_${selectedFundSource.replace(" ", "_")}")
@@ -159,6 +162,7 @@ fun ReportScreen(
                         .setMediaSize(PrintAttributes.MediaSize.ISO_A4.asLandscape())
                         .build()
                     printManager.print(jobName, printAdapter, printAttributes)
+                    activePrintWebView = null
                 }
             }
 
