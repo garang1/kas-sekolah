@@ -1265,42 +1265,57 @@ private fun exportRkasToCsv(context: Context, header: RkasHeader, items: List<Rk
     try {
         val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
         val fileName = "RKAS_Rencana_Belanja_${dateFormat.format(Date())}.csv"
-        
-        // Simpan ke direktori Download penyimpanan internal HP jika tersedia
-        val publicDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-        val file = if (publicDir != null && (publicDir.exists() || publicDir.mkdirs())) {
-            File(publicDir, fileName)
-        } else {
-            File(context.cacheDir, fileName)
-        }
 
         val csvBuilder = StringBuilder()
         csvBuilder.append("RENCANA KEGIATAN DAN BELANJA\n")
         csvBuilder.append("Nama Sekolah: ${header.schoolName}, NPSN: ${header.npsn}\n\n")
-
-        csvBuilder.append("No,Buku Kas,Uraian Belanja,Volume,Satuan,Tarif Satuan (Rp),Jumlah Pagu (Rp)\n")
+        csvBuilder.append("No,Buku Kas,Uraian Belanja,Volume,Satuan,Harga Satuan (Rp),Jumlah Pagu (Rp)\n")
 
         items.forEachIndexed { index, item ->
             val escapedUraian = "\"${item.uraian.replace("\"", "\"\"")}\""
             val escapedKas = "\"${item.fundSource.replace("\"", "\"\"")}\""
-            csvBuilder.append("${index + 1},$escapedKas,$escapedUraian,\"${item.volume}\",\"${item.satuan}\",${item.tarifHarga.toLong()},${item.jumlah.toLong()}\n")
+            val volNum = item.volume.replace(",", ".").toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+            val effectiveUnitPrice = if (item.tarifHarga > 0.0) item.tarifHarga else (item.jumlah / volNum)
+            csvBuilder.append("${index + 1},$escapedKas,$escapedUraian,\"${item.volume}\",\"${item.satuan}\",${effectiveUnitPrice.toLong()},${item.jumlah.toLong()}\n")
         }
 
-        file.writeText(csvBuilder.toString(), Charsets.UTF_8)
+        val csvWithBom = "\uFEFF" + csvBuilder.toString()
+        val cacheFile = File(context.cacheDir, fileName)
+        cacheFile.writeText(csvWithBom, Charsets.UTF_8)
 
-        // Beritahukan Android Media Scanner agar file langsung muncul di File Manager HP (Storage Internal)
-        try {
-            android.media.MediaScannerConnection.scanFile(
-                context,
-                arrayOf(file.absolutePath),
-                arrayOf("text/csv")
-            ) { _, _ -> }
-        } catch (ignored: Exception) {}
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                val contentValues = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+                if (uri != null) {
+                    resolver.openOutputStream(uri)?.use { out ->
+                        out.write(csvWithBom.toByteArray(Charsets.UTF_8))
+                    }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val publicDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                if (publicDir != null && (publicDir.exists() || publicDir.mkdirs())) {
+                    val publicFile = File(publicDir, fileName)
+                    publicFile.writeText(csvWithBom, Charsets.UTF_8)
+                    android.media.MediaScannerConnection.scanFile(
+                        context,
+                        arrayOf(publicFile.absolutePath),
+                        arrayOf("text/csv")
+                    ) { _, _ -> }
+                }
+            }
+        }
 
         val contentUri: Uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
-            file
+            cacheFile
         )
 
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -1310,7 +1325,7 @@ private fun exportRkasToCsv(context: Context, header: RkasHeader, items: List<Rk
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
-        val chooser = Intent.createChooser(shareIntent, "Simpan / Buka File CSV RKAS (Tersimpan di Download)").apply {
+        val chooser = Intent.createChooser(shareIntent, "Simpan / Buka File CSV RKAS").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -1395,7 +1410,9 @@ private fun generateAndPrintRkasPdf(
         val nonHeaderItems = items.filter { !it.isHeader }
         nonHeaderItems.forEachIndexed { index, item ->
             val volStr = "${item.volume} ${item.satuan}"
-            val tarifStr = currencyFormatter.format(item.tarifHarga)
+            val volNum = item.volume.replace(",", ".").toDoubleOrNull()?.takeIf { it > 0.0 } ?: 1.0
+            val effectiveUnitPrice = if (item.tarifHarga > 0.0) item.tarifHarga else (item.jumlah / volNum)
+            val tarifStr = currencyFormatter.format(effectiveUnitPrice)
             val jumlahStr = currencyFormatter.format(item.jumlah)
             
             htmlRows.append("""
@@ -1440,7 +1457,7 @@ private fun generateAndPrintRkasPdf(
                             <th style="width:30px;">No</th>
                             <th>Uraian Belanja / Kegiatan</th>
                             <th style="width:80px;">Volume</th>
-                            <th style="width:100px;">Tarif Satuan</th>
+                            <th style="width:100px;">Harga Satuan</th>
                             <th style="width:110px;">Jumlah Belanja</th>
                             <th style="width:85px;">Buku Kas</th>
                         </tr>

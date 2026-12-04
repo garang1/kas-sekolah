@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,6 +120,11 @@ fun ReportScreen(
     } else {
         fundSources.firstOrNull() ?: "BOS Reguler"
     }
+    LaunchedEffect(selectedFundSource, bkuReportState.selectedFundSource) {
+        if (selectedFundSource != bkuReportState.selectedFundSource) {
+            onSelectFundSource(selectedFundSource)
+        }
+    }
     var showDeleteAllConfirmDialog by remember { mutableStateOf(false) }
 
     val currencyFormatter = NumberFormat.getCurrencyInstance(Locale("id", "ID")).apply {
@@ -152,7 +158,9 @@ fun ReportScreen(
                 netBalance = netBalance
             )
 
-            val webView = WebView(context)
+            val webView = WebView(context).apply {
+                settings.defaultTextEncodingName = "utf-8"
+            }
             activePrintWebView = webView
             webView.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {

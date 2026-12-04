@@ -27,6 +27,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToLong
 
 data class SyncFetchResult(
     val transactions: List<TransactionEntity>,
@@ -66,8 +67,8 @@ class GoogleSheetsSyncRepository(
 
             orderedTransactions.forEachIndexed { index, tx ->
                 val dateStr = dateFormat.format(Date(tx.date))
-                val income = if (tx.type == "PEMASUKAN") tx.amount.toLong() else 0L
-                val expense = if (tx.type == "PENGELUARAN") tx.amount.toLong() else 0L
+                val income = if (tx.type == "PEMASUKAN") tx.amount.roundToLong() else 0L
+                val expense = if (tx.type == "PENGELUARAN") tx.amount.roundToLong() else 0L
                 if (tx.approvalStatus != "DITOLAK") {
                     runningBalance += (income - expense)
                 }
@@ -76,7 +77,7 @@ class GoogleSheetsSyncRepository(
                 val vol = tx.effectiveVolume()
                 val volDisplay = if (vol % 1.0 == 0.0) vol.toLong().toString() else vol.toString()
                 val sat = tx.effectiveUnitName()
-                val uPrice = tx.effectiveUnitPrice().toLong()
+                val uPrice = tx.effectiveUnitPrice().roundToLong()
 
                 csvBuilder.append(
                     "${index + 1},${tx.id},${escapeCsvField(dateStr)},${escapeCsvField(tx.fundSource)},${escapeCsvField(tx.type)},${escapeCsvField(tx.title)},$volDisplay,${escapeCsvField(sat)},$uPrice,$income,$expense,$runningBalance,${escapeCsvField(tx.approvalStatus)},${escapeCsvField(tx.recordedByRole)},${escapeCsvField(cleanNotes)}\n"
@@ -991,53 +992,71 @@ function cleanupDefaultSheet(ss) {
         transactions: List<TransactionEntity>
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             val fileDateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
-            
             val fileName = "BKU_Sekolah_${fileDateFormat.format(Date())}.csv"
-            
-            // Simpan ke Downloads / Dokumen di Penyimpanan Internal HP (jika tersedia), fallback ke cacheDir
-            val publicDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
-            val file = if (publicDir != null && (publicDir.exists() || publicDir.mkdirs())) {
-                File(publicDir, fileName)
-            } else {
-                File(context.cacheDir, fileName)
+            val csvWithBom = "\uFEFF" + buildCsvContent(transactions)
+
+            // Selalu tulis ke cacheDir terlebih dahulu agar FileProvider selalu berhasil di semua versi Android
+            val cacheFile = File(context.cacheDir, fileName)
+            cacheFile.writeText(csvWithBom, Charsets.UTF_8)
+
+            // Simpan juga salinan ke folder Download HP (Scoped Storage safe untuk Android 10+ & legacy)
+            var savedPath = cacheFile.absolutePath
+            runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    val resolver = context.contentResolver
+                    val contentValues = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                        put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/csv")
+                        put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                    }
+                    val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            out.write(csvWithBom.toByteArray(Charsets.UTF_8))
+                        }
+                        savedPath = "${android.os.Environment.DIRECTORY_DOWNLOADS}/$fileName"
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    val publicDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                    if (publicDir != null && (publicDir.exists() || publicDir.mkdirs())) {
+                        val publicFile = File(publicDir, fileName)
+                        publicFile.writeText(csvWithBom, Charsets.UTF_8)
+                        savedPath = publicFile.absolutePath
+                        android.media.MediaScannerConnection.scanFile(
+                            context,
+                            arrayOf(publicFile.absolutePath),
+                            arrayOf("text/csv")
+                        ) { _, _ -> }
+                    }
+                }
             }
 
-            val csvContent = buildCsvContent(transactions)
-            file.writeText("\uFEFF" + csvContent, Charsets.UTF_8)
-
-            // Beritahukan Android Media Scanner agar file langsung muncul di File Manager HP (Storage Internal)
-            try {
-                android.media.MediaScannerConnection.scanFile(
-                    context,
-                    arrayOf(file.absolutePath),
-                    arrayOf("text/csv")
-                ) { _, _ -> }
-            } catch (ignored: Exception) {}
-
-            // Share / Buka file via FileProvider Intent
+            // Share / Buka file via FileProvider Intent di Main thread
             val contentUri: Uri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
-                file
+                cacheFile
             )
 
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/csv"
-                putExtra(Intent.EXTRA_SUBJECT, "Laporan BKU Sekolah (CSV)")
-                putExtra(Intent.EXTRA_STREAM, contentUri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+            withContext(Dispatchers.Main) {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/csv"
+                    putExtra(Intent.EXTRA_SUBJECT, "Laporan BKU Sekolah (CSV)")
+                    putExtra(Intent.EXTRA_STREAM, contentUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
 
-            val chooser = Intent.createChooser(shareIntent, "Simpan / Buka File CSV BKU (Tersimpan di Download)").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val chooser = Intent.createChooser(shareIntent, "Simpan / Buka File CSV BKU").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
             }
-            context.startActivity(chooser)
 
             val successMsg = "File CSV tersimpan di Download HP: $fileName"
             _syncState.value = SyncState.Success(successMsg)
-            Result.success(file.absolutePath)
+            Result.success(savedPath)
         } catch (e: Exception) {
             Log.e(TAG, "Gagal ekspor CSV", e)
             val err = "Gagal ekspor CSV: ${e.localizedMessage}"
