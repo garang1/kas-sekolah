@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.bukukaspintar.sdn33.stxmob"
     minSdk = 24
     targetSdk = 36
-    versionCode = 70
-    versionName = "7.0"
+    versionCode = 71
+    versionName = "7.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

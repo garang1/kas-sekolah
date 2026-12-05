@@ -316,13 +316,13 @@ private fun getAppVersionName(context: Context): String {
             packageManager.getPackageInfo(
                 packageName,
                 PackageManager.PackageInfoFlags.of(0)
-            ).versionName ?: "7.0"
+            ).versionName ?: "7.1"
         } else {
             @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "7.0"
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "7.1"
         }
     } catch (e: Exception) {
-        "7.0"
+        "7.1"
     }
 }
 

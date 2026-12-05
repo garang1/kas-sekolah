@@ -85,7 +85,7 @@ class SecretFundIsolationTest {
             return AppBackupData(
                 version = 2,
                 timestamp = 1731400000000L,
-                appVersion = "7.0",
+                appVersion = "7.1",
                 schoolProfile = SchoolProfile(),
                 transactions = filteredTxs,
                 customFundSources = filteredFunds

@@ -15,7 +15,7 @@ data class BackupSummary(
 data class AppBackupData(
     val version: Int = 2,
     val timestamp: Long = System.currentTimeMillis(),
-    val appVersion: String = "7.0",
+    val appVersion: String = "7.1",
     val schoolProfile: SchoolProfile,
     val transactions: List<TransactionEntity>,
     val customFundSources: List<FundSourceModel> = emptyList(),

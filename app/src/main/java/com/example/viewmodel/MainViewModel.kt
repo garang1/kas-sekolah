@@ -1039,7 +1039,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val backupData = com.example.data.model.AppBackupData(
                     version = 2,
                     timestamp = System.currentTimeMillis(),
-                    appVersion = "7.0",
+                    appVersion = "7.1",
                     schoolProfile = profile,
                     transactions = allTxs,
                     customFundSources = sources,
@@ -1088,7 +1088,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val backupData = com.example.data.model.AppBackupData(
                     version = 2,
                     timestamp = System.currentTimeMillis(),
-                    appVersion = "7.0",
+                    appVersion = "7.1",
                     schoolProfile = profile,
                     transactions = allTxs,
                     customFundSources = sources,

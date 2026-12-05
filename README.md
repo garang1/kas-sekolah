@@ -1,8 +1,8 @@
-# 📚 Kas Segitiga (Buku Kas Pintar) v7.0
+# 📚 Kas Segitiga (Buku Kas Pintar) v7.1
 
 **Sistem Pengelolaan Buku Kas Umum (BKU), RKAS & Keuangan Sekolah Terintegrasi (BOS, BOP, Komite) dengan Alur Verifikasi & Notifikasi Real-Time**
 
-[![App Version](https://img.shields.io/badge/Version-7.0-blue?logo=android&logoColor=white)](https://github.com)
+[![App Version](https://img.shields.io/badge/Version-7.1-blue?logo=android&logoColor=white)](https://github.com)
 [![Platform Android](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![Language Kotlin](https://img.shields.io/badge/Language-Kotlin%202.2-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![UI Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20(M3)-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
@@ -80,7 +80,7 @@ Aplikasi ini menghubungkan alur kerja **Bendahara Sekolah** dan **Kepala Sekolah
 ## 📖 Panduan Lengkap Cara Penggunaan Aplikasi (User Manual)
 
 ### 1. 📥 Instalasi APK di HP Android
-1. Unduh file **Kas-Segitiga-v7.0.apk** dari tab **Releases** di repositori GitHub ini.
+1. Unduh file **Kas-Segitiga-v7.1.apk** dari tab **Releases** di repositori GitHub ini.
 2. Buka file APK yang telah diunduh di HP Android Anda.
 3. Jika muncul peringatan keamanan *"Instal aplikasi dari sumber tidak dikenal"*, pilih **Setelan (Settings)** lalu aktifkan **Izinkan dari sumber ini**.
 4. Tekan **Instal** dan tunggu hingga selesai. Buka aplikasi.
